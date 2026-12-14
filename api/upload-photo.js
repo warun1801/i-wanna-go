@@ -36,6 +36,9 @@ function extForMime(mime = '') {
   if (m.includes('png')) return 'png';
   if (m.includes('avif')) return 'avif';
   if (m.includes('gif')) return 'gif';
+  if (m.includes('mp4')) return 'mp4';
+  if (m.includes('webm')) return 'webm';
+  if (m.includes('quicktime')) return 'mov';
   return 'jpg';
 }
 
@@ -52,7 +55,7 @@ export default async function handler(req, res) {
 
   if (!(process.env.BLOB_READ_WRITE_TOKEN || '').trim()) {
     return res.status(501).json({
-      error: 'Vercel Blob is not configured yet (add a Blob store in Vercel Storage to enable direct photo uploads).'
+      error: 'Vercel Blob is not configured yet (add a Blob store in Vercel Storage to enable direct photo/video uploads).'
     });
   }
 
@@ -63,10 +66,10 @@ export default async function handler(req, res) {
     let buffer;
     let contentType = 'image/jpeg';
 
-    if (typeof body.dataUrl === 'string' && body.dataUrl.startsWith('data:image/')) {
-      const match = body.dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    if (typeof body.dataUrl === 'string' && /^data:(image|video)\//i.test(body.dataUrl)) {
+      const match = body.dataUrl.match(/^data:((?:image|video)\/[a-zA-Z0-9.+-]+);base64,(.+)$/i);
       if (!match) {
-        return res.status(400).json({ error: 'Invalid base64 image data URI.' });
+        return res.status(400).json({ error: 'Invalid base64 image or video data URI.' });
       }
       contentType = match[1].toLowerCase();
       buffer = Buffer.from(match[2], 'base64');
@@ -77,26 +80,27 @@ export default async function handler(req, res) {
         signal: AbortSignal.timeout(10000)
       });
       if (!resp.ok) {
-        return res.status(400).json({ error: `Could not fetch remote image (HTTP ${resp.status}).` });
+        return res.status(400).json({ error: `Could not fetch remote media (HTTP ${resp.status}).` });
       }
       contentType = (resp.headers.get('content-type') || 'image/jpeg').split(';')[0].trim();
-      if (!contentType.startsWith('image/')) {
-        return res.status(400).json({ error: 'Remote URL did not return an image.' });
+      if (!contentType.startsWith('image/') && !contentType.startsWith('video/')) {
+        return res.status(400).json({ error: 'Remote URL did not return an image or video.' });
       }
       buffer = Buffer.from(await resp.arrayBuffer());
     } else {
-      return res.status(400).json({ error: 'Provide either a base64 image dataUrl or an https imageUrl.' });
+      return res.status(400).json({ error: 'Provide either a base64 image/video dataUrl or an https URL.' });
     }
 
     if (!buffer || buffer.length === 0) {
-      return res.status(400).json({ error: 'Empty image payload.' });
+      return res.status(400).json({ error: 'Empty media payload.' });
     }
     if (buffer.length > MAX_BYTES) {
-      return res.status(413).json({ error: 'Image exceeds 4 MB limit.' });
+      return res.status(413).json({ error: 'File exceeds 4 MB upload limit (tip: paste YouTube/Reel links for longer videos).' });
     }
 
     const ext = extForMime(contentType);
-    const pathname = `spots/${slug}-${Date.now().toString(36)}.${ext}`;
+    const folder = contentType.startsWith('video/') ? 'videos' : 'spots';
+    const pathname = `${folder}/${slug}-${Date.now().toString(36)}.${ext}`;
 
     const blob = await put(pathname, buffer, {
       access: 'public',
@@ -104,9 +108,14 @@ export default async function handler(req, res) {
       addRandomSuffix: false
     });
 
-    return res.status(200).json({ url: blob.url, pathname: blob.pathname, bytes: buffer.length });
+    return res.status(200).json({
+      url: blob.url,
+      pathname: blob.pathname,
+      kind: contentType.startsWith('video/') ? 'video' : 'image',
+      bytes: buffer.length
+    });
   } catch (err) {
     console.error('[/api/upload-photo] Error:', err);
-    return res.status(500).json({ error: err.message || 'Photo upload failed' });
+    return res.status(500).json({ error: err.message || 'Media upload failed' });
   }
 }

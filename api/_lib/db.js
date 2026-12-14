@@ -60,6 +60,21 @@ export function normalizePhotosList(place) {
   return raw.slice(0, 3);
 }
 
+export function normalizeVideosList(place) {
+  const raw = [];
+  if (Array.isArray(place?.videos)) {
+    for (const item of place.videos) {
+      const s = String(item || '').trim();
+      if (s && !raw.includes(s)) raw.push(s);
+    }
+  }
+  const single = String(place?.video || '').trim();
+  if (single && !raw.includes(single)) {
+    raw.unshift(single);
+  }
+  return raw.slice(0, 3);
+}
+
 export function rowToPlace(row) {
   let photos = [];
   try {
@@ -73,6 +88,14 @@ export function rowToPlace(row) {
     photos = [photo, ...photos].slice(0, 3);
   }
 
+  let videos = [];
+  try {
+    const parsedV = JSON.parse(row.videos_json || '[]');
+    if (Array.isArray(parsedV)) videos = parsedV.filter(Boolean).slice(0, 3);
+  } catch {
+    videos = [];
+  }
+
   return {
     id: String(row.id),
     name: String(row.name || ''),
@@ -83,6 +106,7 @@ export function rowToPlace(row) {
     address: String(row.address || ''),
     photo,
     photos,
+    videos,
     mapsUrl: String(row.maps_url || ''),
     photosUrl: String(row.photos_url || ''),
     reviewSummary: String(row.review_summary || ''),
@@ -101,6 +125,7 @@ export function rowToPlace(row) {
 
 export function placeToInsertParams(place, sortOrder = 0) {
   const photos = normalizePhotosList(place);
+  const videos = normalizeVideosList(place);
   const photo = photos[0] || '';
   const id = String(place.id || slugify(`${place.name}-${place.area || 'blr'}`));
 
@@ -114,6 +139,7 @@ export function placeToInsertParams(place, sortOrder = 0) {
     address: String(place.address || '').trim(),
     photo,
     photos_json: JSON.stringify(photos),
+    videos_json: JSON.stringify(videos),
     maps_url: String(place.mapsUrl || '').trim(),
     photos_url: String(place.photosUrl || '').trim(),
     review_summary: String(place.reviewSummary || '').trim(),
@@ -132,12 +158,12 @@ export function placeToInsertParams(place, sortOrder = 0) {
 const INSERT_SQL = `
   INSERT INTO places (
     id, name, area, category, search_query, description, address,
-    photo, photos_json, maps_url, photos_url, review_summary, website_url,
+    photo, photos_json, videos_json, maps_url, photos_url, review_summary, website_url,
     google_place_id, google_name, google_rating, user_rating_count,
     visited, rating, notes, sort_order
   ) VALUES (
     $id, $name, $area, $category, $search_query, $description, $address,
-    $photo, $photos_json, $maps_url, $photos_url, $review_summary, $website_url,
+    $photo, $photos_json, $videos_json, $maps_url, $photos_url, $review_summary, $website_url,
     $google_place_id, $google_name, $google_rating, $user_rating_count,
     $visited, $rating, $notes, $sort_order
   )
@@ -159,6 +185,7 @@ export async function ensureSchemaAndSeed(client) {
       address TEXT DEFAULT '',
       photo TEXT DEFAULT '',
       photos_json TEXT DEFAULT '[]',
+      videos_json TEXT DEFAULT '[]',
       maps_url TEXT DEFAULT '',
       photos_url TEXT DEFAULT '',
       review_summary TEXT DEFAULT '',
@@ -175,6 +202,13 @@ export async function ensureSchemaAndSeed(client) {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     )
   `);
+
+  // Safe migration for any pre-existing Turso database missing videos_json
+  try {
+    await client.execute("ALTER TABLE places ADD COLUMN videos_json TEXT DEFAULT '[]'");
+  } catch {
+    // Column already exists
+  }
 
   const countRes = await client.execute('SELECT COUNT(*) AS cnt FROM places');
   const count = Number(countRes.rows[0]?.cnt || 0);

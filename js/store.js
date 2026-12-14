@@ -50,6 +50,7 @@
   }
 
   const MAX_PHOTOS = 3;
+  const MAX_VIDEOS = 3;
 
   function resolveLocalAsset(s) {
     return String(s || '').trim().replace(/^\/+assets\//, 'assets/');
@@ -79,6 +80,21 @@
       raw.unshift(single);
     }
     return raw.slice(0, MAX_PHOTOS);
+  }
+
+  function normalizeVideos(place) {
+    const raw = [];
+    if (Array.isArray(place?.videos)) {
+      for (const item of place.videos) {
+        const s = String(item || '').trim();
+        if (s && !raw.includes(s)) raw.push(s);
+      }
+    }
+    const single = String(place?.video || '').trim();
+    if (single && !raw.includes(single)) {
+      raw.unshift(single);
+    }
+    return raw.slice(0, MAX_VIDEOS);
   }
 
   const PIN_STORAGE_KEY = 'i_wanna_go_admin_pin';
@@ -114,6 +130,7 @@
     combined.mapsUrl = buildMapsUrl(combined);
     combined.photos = normalizePhotos(combined);
     combined.photo = combined.photos[0] || '';
+    combined.videos = normalizeVideos(combined);
     return combined;
   }
 
@@ -222,6 +239,9 @@
       normalizedPatch.photos = nextPhotos;
       normalizedPatch.photo = nextPhotos[0] || '';
     }
+    if ('videos' in patch || 'video' in patch) {
+      normalizedPatch.videos = normalizeVideos(patch);
+    }
 
     if (remoteState.enabled && Array.isArray(remoteState.places)) {
       const idx = remoteState.places.findIndex((p) => p.id === id);
@@ -262,6 +282,7 @@
     }
 
     const photos = normalizePhotos(placeInput);
+    const videos = normalizeVideos(placeInput);
     const newPlace = hydrateSinglePlace({
       id,
       name: String(placeInput.name || '').trim(),
@@ -272,6 +293,7 @@
       address: String(placeInput.address || '').trim(),
       photo: photos[0] || '',
       photos,
+      videos,
       mapsUrl: String(placeInput.mapsUrl || '').trim(),
       photosUrl: String(placeInput.photosUrl || '').trim(),
       reviewSummary: String(placeInput.reviewSummary || '').trim(),
@@ -347,6 +369,7 @@
   function exportForInputJson() {
     return getPlaces().map((p) => {
       const photos = normalizePhotos(p);
+      const videos = normalizeVideos(p);
       return {
         id: p.id,
         name: p.name,
@@ -358,6 +381,7 @@
         ...(p.address ? { address: p.address } : {}),
         ...(photos[0] ? { photo: photos[0] } : {}),
         ...(photos.length ? { photos } : {}),
+        ...(videos.length ? { videos } : {}),
         ...(p.mapsUrl ? { mapsUrl: p.mapsUrl } : {}),
         ...(p.photosUrl ? { photosUrl: p.photosUrl } : {}),
         ...(p.reviewSummary ? { reviewSummary: p.reviewSummary } : {}),
@@ -387,6 +411,7 @@
       if (!item || !item.name) continue;
       const id = item.id || slugify(`${item.name}-${item.area || 'blr'}`);
       const photos = normalizePhotos(item);
+      const videos = normalizeVideos(item);
       normalizedList.push(
         hydrateSinglePlace({
           id,
@@ -398,6 +423,7 @@
           address: String(item.address || ''),
           photo: photos[0] || '',
           photos,
+          videos,
           mapsUrl: String(item.mapsUrl || ''),
           photosUrl: String(item.photosUrl || ''),
           reviewSummary: String(item.reviewSummary || ''),
@@ -842,11 +868,129 @@
     });
   }
 
+  function parseVideoSource(rawUrl) {
+    const url = String(rawUrl || '').trim();
+    if (!url) return null;
+
+    // Direct MP4 / WebM / MOV / Blob video / data:video
+    if (
+      /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(url) ||
+      /^data:video\//i.test(url) ||
+      /\/videos\/[^/]+\.(mp4|webm|mov)/i.test(url)
+    ) {
+      return { kind: 'file', url, label: 'VIDEO CLIP' };
+    }
+
+    // YouTube Shorts / watch / youtu.be
+    const ytMatch =
+      url.match(/(?:youtube\.com\/shorts\/)([a-zA-Z0-9_-]{6,})/) ||
+      url.match(/(?:youtube\.com\/watch\?.*?v=)([a-zA-Z0-9_-]{6,})/) ||
+      url.match(/(?:youtu\.be\/)([a-zA-Z0-9_-]{6,})/) ||
+      url.match(/(?:youtube\.com\/embed\/)([a-zA-Z0-9_-]{6,})/);
+    if (ytMatch) {
+      const isShort = /youtube\.com\/shorts\//i.test(url);
+      return {
+        kind: 'youtube',
+        url,
+        embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}`,
+        isShort,
+        label: isShort ? 'YT SHORT' : 'YOUTUBE'
+      };
+    }
+
+    // Instagram Reels / Posts
+    const igMatch = url.match(/instagram\.com\/(?:reel|reels|p)\/([a-zA-Z0-9_-]+)/i);
+    if (igMatch) {
+      return {
+        kind: 'instagram',
+        url,
+        embedUrl: `https://www.instagram.com/reel/${igMatch[1]}/embed`,
+        label: 'IG REEL'
+      };
+    }
+
+    return { kind: 'link', url, label: 'VIDEO LINK' };
+  }
+
+  function renderVideosMarkup(place, { removable = false } = {}) {
+    const videos = normalizeVideos(place);
+    if (!videos.length) return '';
+
+    return `
+      <div class="videos-list">
+        ${videos
+          .map((rawUrl, i) => {
+            const parsed = parseVideoSource(rawUrl);
+            if (!parsed) return '';
+            const safeUrl = escapeHtml(parsed.url);
+            const removeBtn = removable
+              ? `<button type="button" class="mini-link-btn" data-remove-video="${i}" aria-label="Remove video ${i + 1}">Remove ×</button>`
+              : '';
+
+            let player = '';
+            if (parsed.kind === 'file') {
+              player = `
+                <div class="video-frame">
+                  <video src="${safeUrl}" controls playsinline preload="metadata"></video>
+                </div>`;
+            } else if (parsed.kind === 'youtube') {
+              player = `
+                <div class="video-frame ${parsed.isShort ? 'video-frame--short' : ''}">
+                  <iframe
+                    src="${escapeHtml(parsed.embedUrl)}"
+                    title="${escapeHtml(place.name)} video ${i + 1}"
+                    loading="lazy"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowfullscreen
+                  ></iframe>
+                </div>`;
+            } else if (parsed.kind === 'instagram') {
+              player = `
+                <div class="video-frame video-frame--reel">
+                  <iframe
+                    src="${escapeHtml(parsed.embedUrl)}"
+                    title="${escapeHtml(place.name)} Instagram Reel ${i + 1}"
+                    loading="lazy"
+                    allowtransparency="true"
+                  ></iframe>
+                </div>`;
+            } else {
+              player = `
+                <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="video-link-tile">
+                  <span class="video-play-dot">▶</span>
+                  <span class="video-link-url">${safeUrl}</span>
+                </a>`;
+            }
+
+            return `
+              <div class="video-card">
+                <div class="video-card__head">
+                  <span class="video-chip">▶ ${escapeHtml(parsed.label)}</span>
+                  <div style="display:flex;align-items:center;gap:0.65rem;">
+                    <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="mini-link-btn">Open ↗</a>
+                    ${removeBtn}
+                  </div>
+                </div>
+                ${player}
+              </div>`;
+          })
+          .join('')}
+      </div>`;
+  }
+
   global.IWannaGoStore = {
     CATEGORIES,
     MAX_PHOTOS,
+    MAX_VIDEOS,
     normalizePhotos,
+    normalizeVideos,
     resolveDisplaySrc,
+    initRemoteSync,
+    onSyncChange,
+    getSyncStatus,
+    getAdminPin,
+    setAdminPin,
+    uploadPhotoToBlob,
     getPlaces,
     updatePlace,
     addPlace,
@@ -861,6 +1005,8 @@
     getFallbackSvg,
     handleImgError,
     onPhotoChunkLoaded,
+    parseVideoSource,
+    renderVideosMarkup,
     renderCarouselMarkup,
     renderPhotoMarkup,
     setCarouselIndex,

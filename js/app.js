@@ -16,6 +16,7 @@
     hasNotes: false,
     topRated: false,
     hasPhoto: false,
+    hasVideo: false,
     search: '',
     sort: 'featured',
     selectedId: null
@@ -32,6 +33,7 @@
   const toggleHasNotesEl = document.getElementById('toggle-has-notes');
   const toggleTopRatedEl = document.getElementById('toggle-top-rated');
   const toggleHasPhotoEl = document.getElementById('toggle-has-photo');
+  const toggleHasVideoEl = document.getElementById('toggle-has-video');
   const randomPickBtn = document.getElementById('random-pick-btn');
   const activeFiltersBarEl = document.getElementById('active-filters-bar');
 
@@ -85,6 +87,7 @@
       if (state.hasNotes && !(p.notes && p.notes.trim())) return false;
       if (state.topRated && (typeof p.rating !== 'number' || p.rating < 8.5)) return false;
       if (state.hasPhoto && !(p.photo && p.photo.trim())) return false;
+      if (state.hasVideo && !Store.normalizeVideos(p).length) return false;
 
       if (q) {
         const hay = `${p.name} ${p.area} ${p.category} ${p.description} ${p.notes} ${p.address || ''}`.toLowerCase();
@@ -125,6 +128,11 @@
 
     toggleHasPhotoEl.classList.toggle('is-active', state.hasPhoto);
     toggleHasPhotoEl.setAttribute('aria-pressed', String(state.hasPhoto));
+
+    if (toggleHasVideoEl) {
+      toggleHasVideoEl.classList.toggle('is-active', state.hasVideo);
+      toggleHasVideoEl.setAttribute('aria-pressed', String(state.hasVideo));
+    }
   }
 
   function renderActiveFilterPills() {
@@ -148,6 +156,7 @@
     if (state.hasNotes) pills.push({ key: 'hasNotes', label: 'Has Notes' });
     if (state.topRated) pills.push({ key: 'topRated', label: 'Top Rated 8.5+' });
     if (state.hasPhoto) pills.push({ key: 'hasPhoto', label: 'With Photo' });
+    if (state.hasVideo) pills.push({ key: 'hasVideo', label: 'With Video' });
     if (state.search.trim()) {
       pills.push({ key: 'search', label: `Search: “${state.search.trim()}”` });
     }
@@ -284,6 +293,7 @@
 
           <div class="card-media">
             ${Store.renderPhotoMarkup(p, { showCounter: true, deferSecondary: true })}
+            ${Store.normalizeVideos(p).length ? `<span class="video-badge">▶ VID</span>` : ''}
             ${scoreMarkup}
           </div>
 
@@ -464,6 +474,22 @@
           placeholder="What to order, best time to go, parking tips, vibes..."
         >${escapeHtml(place.notes || '')}</textarea>
       </div>
+
+      <div class="drawer-section">
+        <div class="drawer-row-between">
+          <p class="section-label">Videos &amp; Reels</p>
+          <span class="section-sub">${Store.normalizeVideos(place).length} / ${Store.MAX_VIDEOS}</span>
+        </div>
+        ${Store.renderVideosMarkup(place, { removable: true })}
+        ${
+          Store.normalizeVideos(place).length < Store.MAX_VIDEOS
+            ? `<form id="drawer-add-video-form" class="video-add-row">
+                 <input id="drawer-video-input" class="ink-input" type="url" placeholder="Paste YouTube, Shorts, IG Reel, or .mp4 URL..." required />
+                 <button type="submit" class="ink-btn ink-btn--cyan">+ Add</button>
+               </form>`
+            : ''
+        }
+      </div>
     `;
 
     bindDrawerEvents(place);
@@ -556,6 +582,29 @@
         noteTimer = setTimeout(() => savedFlashEl.classList.remove('is-visible'), 1100);
       }
     });
+
+    document.getElementById('drawer-add-video-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('drawer-video-input');
+      const rawUrl = (input?.value || '').trim();
+      if (!rawUrl) return;
+      const next = [...Store.normalizeVideos(place), rawUrl].slice(0, Store.MAX_VIDEOS);
+      Store.updatePlace(place.id, { videos: next });
+      renderGrid();
+      renderDrawerContent();
+      showToast('Added video / reel!');
+    });
+
+    drawerContentEl.querySelectorAll('[data-remove-video]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.removeVideo);
+        const next = Store.normalizeVideos(place).filter((_, i) => i !== idx);
+        Store.updatePlace(place.id, { videos: next });
+        renderGrid();
+        renderDrawerContent();
+        showToast('Removed video');
+      });
+    });
   }
 
   function resetFilters() {
@@ -567,6 +616,7 @@
     state.hasNotes = false;
     state.topRated = false;
     state.hasPhoto = false;
+    state.hasVideo = false;
     state.search = '';
     searchInputEl.value = '';
     myRatingSelectEl.value = 'all';
@@ -647,6 +697,12 @@
     renderGrid();
   });
 
+  toggleHasVideoEl?.addEventListener('click', () => {
+    state.hasVideo = !state.hasVideo;
+    syncQuickToggleUI();
+    renderGrid();
+  });
+
   randomPickBtn.addEventListener('click', () => {
     const pool = getFilteredPlaces();
     if (!pool.length) {
@@ -670,6 +726,7 @@
     if (key === 'hasNotes') state.hasNotes = false;
     if (key === 'topRated') state.topRated = false;
     if (key === 'hasPhoto') state.hasPhoto = false;
+    if (key === 'hasVideo') state.hasVideo = false;
     if (key === 'search') { state.search = ''; searchInputEl.value = ''; }
     updateStatsAndSelectors();
     renderGrid();

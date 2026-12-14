@@ -11,6 +11,7 @@ import {
   rowToPlace,
   placeToInsertParams,
   normalizePhotosList,
+  normalizeVideosList,
   slugify,
   INSERT_SQL
 } from './_lib/db.js';
@@ -154,6 +155,10 @@ export default async function handler(req, res) {
         const photos = normalizePhotosList(patch);
         push('photo', photos[0] || '');
         push('photos_json', JSON.stringify(photos));
+      }
+      if ('videos' in patch || 'video' in patch) {
+        const videos = normalizeVideosList(patch);
+        push('videos_json', JSON.stringify(videos));
       }
 
       if (sets.length > 0) {

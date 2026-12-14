@@ -29,6 +29,7 @@
   const descEl = document.getElementById('spot-description');
   const mapsUrlEl = document.getElementById('spot-maps-url');
   const photoEl = document.getElementById('spot-photo');
+  const videosEl = document.getElementById('spot-videos');
   const visitedBtnEl = document.getElementById('spot-visited-toggle');
   const ratingSliderEl = document.getElementById('spot-rating');
   const ratingReadoutEl = document.getElementById('spot-rating-readout');
@@ -91,6 +92,15 @@
       .slice(0, 3);
   }
 
+  function parseVideoLines() {
+    if (!videosEl) return [];
+    return videosEl.value
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, Store.MAX_VIDEOS || 3);
+  }
+
   function renderPreview() {
     const photos = parsePhotoLines();
     const mockPlace = {
@@ -113,6 +123,7 @@
     descEl.value = '';
     mapsUrlEl.value = '';
     photoEl.value = '';
+    if (videosEl) videosEl.value = '';
     notesEl.value = '';
     formVisited = false;
     formRating = null;
@@ -136,6 +147,7 @@
     descEl.value = place.description || '';
     mapsUrlEl.value = place.mapsUrl || '';
     photoEl.value = Store.normalizePhotos(place).join('\n');
+    if (videosEl) videosEl.value = Store.normalizeVideos(place).join('\n');
     notesEl.value = place.notes || '';
     formVisited = Boolean(place.visited);
     formRating = typeof place.rating === 'number' ? place.rating : null;
@@ -352,6 +364,7 @@
   formEl.addEventListener('submit', (e) => {
     e.preventDefault();
     const photos = parsePhotoLines();
+    const videos = parseVideoLines();
     const payload = {
       name: nameEl.value.trim(),
       area: areaEl.value.trim() || 'Bengaluru',
@@ -361,6 +374,7 @@
       mapsUrl: mapsUrlEl.value.trim(),
       photo: photos[0] || '',
       photos,
+      videos,
       googleRating: formGoogleRating,
       visited: formVisited,
       rating: formRating,
@@ -657,6 +671,52 @@
       } finally {
         uploadPhotoBtn.disabled = false;
         uploadPhotoBtn.textContent = '+ Upload Photo';
+      }
+    });
+  }
+
+  const uploadVideoBtn = document.getElementById('upload-video-btn');
+  const uploadVideoFileEl = document.getElementById('upload-video-file');
+
+  if (uploadVideoBtn && uploadVideoFileEl && videosEl) {
+    uploadVideoBtn.addEventListener('click', () => {
+      if (parseVideoLines().length >= (Store.MAX_VIDEOS || 3)) {
+        showToast(`Already at max ${Store.MAX_VIDEOS || 3} videos — remove one line first.`);
+        return;
+      }
+      uploadVideoFileEl.value = '';
+      uploadVideoFileEl.click();
+    });
+
+    uploadVideoFileEl.addEventListener('change', async () => {
+      const file = uploadVideoFileEl.files?.[0];
+      if (!file) return;
+      if (file.size > 4 * 1024 * 1024) {
+        const msg = 'Clip is over 4 MB — for longer videos, paste a YouTube, Shorts, or Instagram Reel link instead!';
+        setStatus('warn', msg);
+        showToast(msg);
+        return;
+      }
+      uploadVideoBtn.disabled = true;
+      uploadVideoBtn.textContent = 'Uploading...';
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('Could not read video file'));
+          reader.onload = () => resolve(reader.result);
+          reader.readAsDataURL(file);
+        });
+        const slug = Store.slugify(nameEl.value.trim() || 'spot');
+        const uploaded = await Store.uploadPhotoToBlob(dataUrl, slug);
+        const next = [...parseVideoLines(), uploaded.url].slice(0, Store.MAX_VIDEOS || 3);
+        videosEl.value = next.join('\n');
+        showToast('Uploaded video clip to Vercel Blob!');
+      } catch (err) {
+        setStatus('warn', escapeHtml(err.message));
+        showToast(err.message);
+      } finally {
+        uploadVideoBtn.disabled = false;
+        uploadVideoBtn.textContent = '+ Upload Video';
       }
     });
   }
