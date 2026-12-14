@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>I wanna go — BLR Spot Tracker</title>
+  <meta name="description" content="Personal Hi-Fi Rush dark-mode tracker of Bangalore cafes, restaurants, bakeries, and bars to visit, rate out of 10, and annotate." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23111319'/%3E%3Crect x='6' y='6' width='52' height='52' rx='8' fill='%23FF6B1A' stroke='%2306070A' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Impact,sans-serif' font-size='30' font-weight='900' fill='%2306070A'%3EGO%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <!-- Sticky Top Masthead -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <a href="/" class="brand-logo" aria-label="I wanna go Home">
+          <h1 class="brand-logo__text">I wanna go</h1>
+        </a>
+        <span class="brand-badge">BLR</span>
+      </div>
+
+      <div class="header-actions">
+        <div class="status-tabs" role="tablist" aria-label="Filter spots by status">
+          <button id="tab-all" class="ink-btn tab-btn" data-filter="all" role="tab" aria-selected="true" type="button">
+            All <span class="tab-count" id="count-all">0</span>
+          </button>
+          <button id="tab-visited" class="ink-btn tab-btn" data-filter="visited" role="tab" aria-selected="false" type="button">
+            Visited <span class="tab-count" id="count-visited">0</span>
+          </button>
+          <button id="tab-wishlist" class="ink-btn tab-btn" data-filter="wishlist" role="tab" aria-selected="false" type="button">
+            Wanna Go <span class="tab-count" id="count-wishlist">0</span>
+          </button>
+        </div>
+
+        <div class="avg-sticker" id="avg-sticker" title="Average rating across rated spots">
+          AVG —/10
+        </div>
+
+        <a href="/admin" class="ink-btn ink-btn--orange" id="nav-admin-link">
+          + Admin
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-stage">
+    <!-- Search, Area, Rating, Google ★ & Sort Controls -->
+    <section class="controls-bar" aria-label="Search and filter controls">
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        <input
+          id="search-input"
+          class="ink-input ink-input--search"
+          type="search"
+          placeholder="Search spots, areas, cuisine, notes..."
+          aria-label="Search Bangalore spots"
+        />
+      </div>
+
+      <div class="controls-right">
+        <select id="area-select" class="ink-select" aria-label="Filter by neighborhood">
+          <option value="all">Area: All BLR</option>
+        </select>
+
+        <select id="my-rating-select" class="ink-select" aria-label="Filter by my rating">
+          <option value="all">My Rating: Any</option>
+          <option value="9">My Rating: 9.0+</option>
+          <option value="8">My Rating: 8.0+</option>
+          <option value="7">My Rating: 7.0+</option>
+          <option value="rated">Rated Only</option>
+          <option value="unrated">Unrated Only</option>
+        </select>
+
+        <select id="google-rating-select" class="ink-select" aria-label="Filter by Google rating">
+          <option value="all">Google ★: Any</option>
+          <option value="4.5">Google ★: 4.5+</option>
+          <option value="4.2">Google ★: 4.2+</option>
+          <option value="4.0">Google ★: 4.0+</option>
+        </select>
+
+        <select id="sort-select" class="ink-select" aria-label="Sort spots">
+          <option value="featured">Sort: Featured</option>
+          <option value="rating">Sort: My Rating</option>
+          <option value="googleRating">Sort: Google ★</option>
+          <option value="name">Sort: A – Z</option>
+          <option value="area">Sort: Area</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Category / Vibe Strip -->
+    <nav id="category-strip" class="category-strip" aria-label="Filter by category"></nav>
+
+    <!-- Quick Toggle Filters & Random Picker -->
+    <div class="quick-toggles-bar" aria-label="Quick filters">
+      <div class="quick-toggles-group">
+        <button id="toggle-has-notes" type="button" class="quick-chip" aria-pressed="false">Has Notes</button>
+        <button id="toggle-top-rated" type="button" class="quick-chip" aria-pressed="false">Top Rated (8.5+)</button>
+        <button id="toggle-has-photo" type="button" class="quick-chip" aria-pressed="false">With Photo</button>
+      </div>
+      <button id="random-pick-btn" type="button" class="ink-btn ink-btn--cyan" title="Pick a random spot from your current filtered results">
+        Random Pick
+      </button>
+    </div>
+
+    <div class="beat-divider" aria-hidden="true"></div>
+
+    <!-- Active Filter Pills -->
+    <div id="active-filters-bar" class="active-filters-bar" hidden></div>
+
+    <!-- Results Count + Backup Tools -->
+    <div class="results-meta">
+      <span id="results-count">Showing <strong>0</strong> spots</span>
+      <div class="results-tools">
+        <button id="clear-filters-btn" class="mini-link-btn" type="button" hidden>Reset All Filters</button>
+        <button id="open-backup-btn" class="mini-link-btn" type="button">Backup / Sync JSON</button>
+      </div>
+    </div>
+
+    <!-- Main Comic-Panel Photo Grid -->
+    <section id="places-grid" class="places-grid" aria-live="polite"></section>
+  </main>
+
+  <!-- Slide-Over Detail & Notes Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
+  <aside id="detail-drawer" class="detail-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-place-title" aria-hidden="true">
+    <div class="stripe-bar" aria-hidden="true"></div>
+    <div id="drawer-content" class="drawer-scroll"></div>
+  </aside>
+
+  <!-- Backup / Sync Modal -->
+  <div id="backup-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="backup-title">
+    <div class="modal-box">
+      <div class="stripe-bar stripe-bar--cyan"></div>
+      <div class="modal-body">
+        <div class="drawer-row-between">
+          <h2 id="backup-title" class="admin-heading">Backup &amp; Sync Data</h2>
+          <button id="close-backup-btn" class="ink-btn ink-btn--ghost" type="button">ESC</button>
+        </div>
+        <p class="admin-sub">
+          Your ratings, visited flags, notes, and spots added in <strong>/admin</strong> save automatically in this browser. Export anytime to back up or commit back to your Vercel repo.
+        </p>
+
+        <div class="drawer-links-row">
+          <button id="download-json-btn" class="ink-btn ink-btn--lime" type="button">Download places-input.json</button>
+          <button id="download-js-btn" class="ink-btn ink-btn--cyan" type="button">Download places-data.js</button>
+        </div>
+
+        <div class="drawer-section">
+          <label class="field-label" for="import-json-input">Import JSON Backup</label>
+          <textarea id="import-json-input" class="ink-textarea" rows="4" placeholder="Paste exported JSON array here..."></textarea>
+          <div class="drawer-row-between">
+            <button id="import-json-btn" class="ink-btn ink-btn--orange" type="button">Import &amp; Apply</button>
+            <button id="reset-local-btn" class="mini-link-btn" type="button">Reset Local Edits</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/js/places-data.js?v=7"></script>
+  <script src="/js/photos-covers.js?v=7"></script>
+  <script src="/js/store.js?v=8"></script>
+  <script src="/js/app.js?v=8"></script>
+  <script src="/js/photos-extra-1.js?v=7" async></script>
+  <script src="/js/photos-extra-2.js?v=7" async></script>
+</body>
+</html>

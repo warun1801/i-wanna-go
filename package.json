@@ -1,0 +1,19 @@
+{
+  "name": "i-wanna-go-blr",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hi-Fi Rush dark-mode Bangalore spot tracker with Google Maps Admin and Vercel hosting",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev-server.mjs",
+    "fetch-places": "node scripts/fetch-places.mjs",
+    "sync-data": "node scripts/fetch-places.mjs --sync-only"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "@vercel/blob": "^2.9.0"
+  }
+}

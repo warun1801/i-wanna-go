@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — I wanna go (BLR)</title>
+  <meta name="description" content="Admin panel for adding and managing Bangalore places using Google Maps search." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23111319'/%3E%3Crect x='6' y='6' width='52' height='52' rx='8' fill='%2300E5FF' stroke='%2306070A' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Impact,sans-serif' font-size='28' font-weight='900' fill='%2306070A'%3EADM%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <a href="/" class="brand-logo" aria-label="Back to I wanna go">
+          <h1 class="brand-logo__text">I wanna go</h1>
+        </a>
+        <span class="brand-badge brand-badge--admin">ADMIN</span>
+      </div>
+
+      <div class="header-actions">
+        <span id="db-sync-badge" class="avg-sticker" style="font-size:0.72rem;background:var(--bg-elevated);color:var(--text-secondary);" title="Database sync status">LOCAL MODE</span>
+        <div class="field-group" style="flex-direction:row;align-items:center;gap:0.45rem;">
+          <label for="admin-pin-input" class="field-label" style="white-space:nowrap;">PIN (optional)</label>
+          <input id="admin-pin-input" type="password" class="ink-input" style="width:125px;padding:0.42rem 0.65rem;" placeholder="Vercel PIN" autocomplete="off" />
+        </div>
+        <a href="/" class="ink-btn ink-btn--lime">← Back to Grid</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-stage">
+    <div class="admin-layout">
+      <!-- Left Column: Google Maps Search + Add/Edit Spot Form -->
+      <div style="display:flex;flex-direction:column;gap:1.5rem;">
+        <!-- Google Maps Lookup Card -->
+        <section class="admin-card" aria-labelledby="gmaps-heading">
+          <div class="stripe-bar stripe-bar--cyan"></div>
+          <div class="admin-card__body">
+            <div>
+              <h2 id="gmaps-heading" class="admin-heading">1. Find via Google Maps</h2>
+              <p class="admin-sub">
+                Search any Bangalore spot by name <strong>or</strong> paste a Google Maps URL (including <code>maps.app.goo.gl</code> links) to auto-fill its photo, address, and description.
+              </p>
+            </div>
+
+            <form id="gmaps-search-form" class="gmaps-search-row">
+              <input
+                id="gmaps-query"
+                class="ink-input"
+                type="text"
+                placeholder="e.g., Third Wave Coffee Indiranagar or paste Google Maps link..."
+                required
+              />
+              <button id="gmaps-search-btn" class="ink-btn ink-btn--cyan" type="submit">
+                Search Maps
+              </button>
+            </form>
+
+            <div id="gmaps-status" class="status-banner status-banner--ok" hidden></div>
+            <div id="gmaps-candidates" class="candidate-list"></div>
+          </div>
+        </section>
+
+        <!-- Add / Edit Place Form -->
+        <section class="admin-card" aria-labelledby="form-heading">
+          <div class="stripe-bar"></div>
+          <div class="admin-card__body">
+            <div class="drawer-row-between">
+              <div>
+                <h2 id="form-heading" class="admin-heading">2. Spot Details</h2>
+                <p id="form-mode-sub" class="admin-sub">Fill or tweak details below, then drop onto your grid.</p>
+              </div>
+              <button id="cancel-edit-btn" class="ink-btn ink-btn--ghost" type="button" hidden>New Spot</button>
+            </div>
+
+            <div id="photo-preview-box" class="drawer-photo-frame"></div>
+
+            <form id="spot-form" style="display:flex;flex-direction:column;gap:0.9rem;">
+              <input type="hidden" id="edit-id" value="" />
+
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label class="field-label" for="spot-name">Place Name *</label>
+                  <input id="spot-name" class="ink-input" type="text" required placeholder="e.g., Kopitiam Lah" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="spot-area">Neighborhood (Area) *</label>
+                  <input id="spot-area" class="ink-input" type="text" required placeholder="e.g., Indiranagar" />
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label class="field-label" for="spot-category">Category / Vibe</label>
+                  <select id="spot-category" class="ink-select" style="width:100%;">
+                    <option value="Cafe & Coffee">Cafe &amp; Coffee</option>
+                    <option value="Bakery & Dessert">Bakery &amp; Dessert</option>
+                    <option value="Asian & Ramen">Asian &amp; Ramen</option>
+                    <option value="Pizza & Burgers">Pizza &amp; Burgers</option>
+                    <option value="Dining & Kitchen">Dining &amp; Kitchen</option>
+                    <option value="Bars & Brews">Bars &amp; Brews</option>
+                    <option value="Indian & Regional">Indian &amp; Regional</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="spot-address">Address (Optional)</label>
+                  <input id="spot-address" class="ink-input" type="text" placeholder="12th Main, Indiranagar, Bengaluru" />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="spot-description">Short Description</label>
+                <textarea id="spot-description" class="ink-textarea" rows="2" placeholder="What makes this place worth going to?"></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="spot-maps-url">Google Maps URL</label>
+                <input id="spot-maps-url" class="ink-input" type="url" placeholder="https://maps.google.com/..." />
+              </div>
+
+              <div class="field-group">
+                <div class="drawer-row-between">
+                  <label class="field-label" for="spot-photo">Photos (1–3 Image URLs or Paths, one per line)</label>
+                  <button id="upload-photo-btn" type="button" class="mini-link-btn" title="Upload an image to Vercel Blob and append its URL">+ Upload Photo</button>
+                  <input id="upload-photo-file" type="file" accept="image/*" hidden />
+                </div>
+                <textarea id="spot-photo" class="ink-textarea" rows="3" placeholder="Up to 3 image URLs (one per line) for the carousel. Rest are linked via Google Photos."></textarea>
+              </div>
+
+              <!-- Status + Rating (0.5 steps) -->
+              <div class="form-grid-2" style="align-items:end;">
+                <div class="field-group">
+                  <label class="field-label">Status</label>
+                  <button id="spot-visited-toggle" type="button" class="ink-btn ink-btn--orange" style="width:100%;padding:0.62rem;">
+                    WANNA GO
+                  </button>
+                </div>
+                <div class="field-group">
+                  <div class="drawer-row-between">
+                    <label class="field-label" for="spot-rating">Rating (0.5 steps)</label>
+                    <span id="spot-rating-readout" style="font-family:var(--font-mono);font-size:0.78rem;color:var(--accent-cyan);">Unrated</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:0.5rem;">
+                    <input id="spot-rating" class="hifi-slider" type="range" min="0" max="10" step="0.5" value="0" />
+                    <button id="spot-rating-clear" type="button" class="mini-link-btn">Clear</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="spot-notes">Personal Notes</label>
+                <textarea id="spot-notes" class="ink-textarea" rows="3" placeholder="Dishes to try, best timing, vibe notes..."></textarea>
+              </div>
+
+              <div class="drawer-row-between" style="padding-top:0.4rem;">
+                <button id="spot-submit-btn" class="ink-btn ink-btn--lime" type="submit" style="padding:0.7rem 1.25rem;">
+                  + Add Spot to Grid
+                </button>
+                <button id="spot-reset-btn" class="ink-btn ink-btn--ghost" type="button">Clear Form</button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Bulk Google Maps Feeder, Sync & Manage Spots -->
+      <div style="display:flex;flex-direction:column;gap:1.5rem;">
+        <section class="admin-card" aria-labelledby="bulk-heading">
+          <div class="stripe-bar stripe-bar--cyan"></div>
+          <div class="admin-card__body">
+            <div>
+              <h2 id="bulk-heading" class="admin-heading">Bulk Feed via Google Maps</h2>
+              <p class="admin-sub">
+                Paste a multi-line list of Bangalore spots (or click <strong>Enrich Existing Spots</strong>) to run them through Google Maps automatically and pull real photos, addresses, descriptions, and ratings.
+              </p>
+            </div>
+            <textarea id="bulk-list-input" class="ink-textarea" rows="4" placeholder="One spot per line, e.g.:&#10;Third Wave Coffee - Indiranagar&#10;Vidyarthi Bhavan - Basavanagudi (9.5/10)"></textarea>
+            <div class="drawer-links-row">
+              <button id="bulk-import-btn" class="ink-btn ink-btn--cyan" type="button">Find &amp; Add List</button>
+              <button id="bulk-enrich-btn" class="ink-btn ink-btn--lime" type="button">Enrich Missing Photos</button>
+            </div>
+            <div id="bulk-status" class="status-banner status-banner--ok" hidden></div>
+          </div>
+        </section>
+
+        <section class="admin-card" aria-labelledby="sync-heading">
+          <div class="stripe-bar"></div>
+          <div class="admin-card__body">
+            <div>
+              <h2 id="sync-heading" class="admin-heading">Sync with Vercel Repo</h2>
+              <p class="admin-sub">
+                Changes save immediately in this browser. To publish new spots to <strong>all devices</strong> on Vercel, download <code>places-data.js</code> (or <code>places-input.json</code>) and push to your repo.
+              </p>
+            </div>
+            <div class="drawer-links-row">
+              <button id="admin-download-js" class="ink-btn ink-btn--cyan" type="button">Download places-data.js</button>
+              <button id="admin-download-json" class="ink-btn ink-btn--orange" type="button">Download places-input.json</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="admin-card" aria-labelledby="manage-heading">
+          <div class="stripe-bar stripe-bar--cyan"></div>
+          <div class="admin-card__body">
+            <div class="drawer-row-between">
+              <div>
+                <h2 id="manage-heading" class="admin-heading">All Spots (<span id="admin-total-count">0</span>)</h2>
+                <p class="admin-sub">Click any spot to edit details, swap its photo, or remove it.</p>
+              </div>
+            </div>
+
+            <input id="admin-filter-input" class="ink-input" type="search" placeholder="Filter existing spots by name or area..." />
+            <div id="admin-spots-list" class="admin-list-scroll"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/js/places-data.js?v=7"></script>
+  <script src="/js/photos-covers.js?v=7"></script>
+  <script src="/js/store.js?v=8"></script>
+  <script src="/js/admin.js?v=8"></script>
+  <script src="/js/photos-extra-1.js?v=7" async></script>
+  <script src="/js/photos-extra-2.js?v=7" async></script>
+</body>
+</html>
