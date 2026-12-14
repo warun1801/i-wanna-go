@@ -1,6 +1,11 @@
 {
   "cleanUrls": true,
   "trailingSlash": false,
+  "functions": {
+    "api/places.js": {
+      "includeFiles": "data/places-input.json"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
