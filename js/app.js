@@ -36,6 +36,9 @@
   const toggleHasVideoEl = document.getElementById('toggle-has-video');
   const randomPickBtn = document.getElementById('random-pick-btn');
   const activeFiltersBarEl = document.getElementById('active-filters-bar');
+  const mobileFiltersToggleEl = document.getElementById('mobile-filters-toggle');
+  const mobileFiltersPanelEl = document.getElementById('mobile-filters-panel');
+  const mobileFiltersCountEl = document.getElementById('mobile-filters-count');
 
   const avgStickerEl = document.getElementById('avg-sticker');
   const countAllEl = document.getElementById('count-all');
@@ -163,6 +166,17 @@
 
     clearFiltersBtn.hidden = pills.length === 0;
     activeFiltersBarEl.hidden = pills.length === 0;
+
+    if (mobileFiltersCountEl && mobileFiltersToggleEl) {
+      const panelCount =
+        (state.area !== 'all' ? 1 : 0) +
+        (state.myRating !== 'all' ? 1 : 0) +
+        (state.googleRating !== 'all' ? 1 : 0) +
+        (state.sort !== 'featured' ? 1 : 0);
+      mobileFiltersCountEl.textContent = String(panelCount);
+      mobileFiltersCountEl.hidden = panelCount === 0;
+      mobileFiltersToggleEl.classList.toggle('has-active', panelCount > 0);
+    }
 
     if (!pills.length) {
       activeFiltersBarEl.innerHTML = '';
@@ -733,6 +747,15 @@
   });
 
   clearFiltersBtn.addEventListener('click', resetFilters);
+
+  if (mobileFiltersToggleEl && mobileFiltersPanelEl) {
+    mobileFiltersToggleEl.addEventListener('click', () => {
+      const nextOpen = !mobileFiltersPanelEl.classList.contains('is-open');
+      mobileFiltersPanelEl.classList.toggle('is-open', nextOpen);
+      mobileFiltersToggleEl.classList.toggle('is-open', nextOpen);
+      mobileFiltersToggleEl.setAttribute('aria-expanded', String(nextOpen));
+    });
+  }
 
   gridEl.addEventListener('click', (e) => {
     const toggleBtn = e.target.closest('[data-toggle-visited]');
